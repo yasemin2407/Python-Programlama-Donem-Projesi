@@ -54,53 +54,54 @@ _TITLE_PATTERNS: list[tuple[re.Pattern[str], str]] = [
 ]
 
 
-def normalize_whitespace(text: str) -> str:
+def normalize_whitespace(text: str) -> str: 
     """Baştaki/sondaki boşlukları siler, çoklu boşlukları teke indirir."""
     if not text:
         return ""
     return " ".join(text.split())
 
 
-def to_search_key(text: str) -> str:
-    """Karşılaştırma anahtarı üretir: Türkçe karakterleri sadeleştirir (ı->i, ş->s ...),
-    aksanları kaldırır, casefold uygular.
-
+def to_search_key(text: str) -> str: # 
+    # Karşılaştırma anahtarı üretir: Türkçe karakterleri sadeleştirir (ı->i, ş->s ...),
+    """
     Örn: "Ayşe YILMAZ" -> "ayse yilmaz"
     """
     cleaned = normalize_whitespace(text)
     if not cleaned:
         return ""
 
-    translated = cleaned.translate(_TURKISH_CHAR_MAP)
-    decomposed = unicodedata.normalize("NFKD", translated)
-    without_marks = "".join(ch for ch in decomposed if not unicodedata.combining(ch))
-    return normalize_whitespace(without_marks.casefold())
-
-
+    translated = cleaned.translate(_TURKISH_CHAR_MAP) # Türkçe karakterleri sadeleştirir
+    decomposed = unicodedata.normalize("NFKD", translated) # NFKD: Normalization Form Compatibility Decomposition 
+    without_marks = "".join(ch for ch in decomposed if not unicodedata.combining(ch)) # Aksanları kaldırır
+    return normalize_whitespace(without_marks.casefold()) # Casefold uygular
+ 
 def split_title_and_name(raw_name: str) -> tuple[str, str]:
     """"Prof. Dr. Ayşe Yılmaz" -> ("Prof. Dr.", "Ayşe Yılmaz").
 
     Türkçe ve İngilizce unvanları tanır (Prof. Dr., Doç. Dr., Dr. Öğr. Üyesi,
     Arş. Gör., Assoc. Prof., Assistant Professor, ...).
     """
-    cleaned = normalize_whitespace(raw_name)
-    if not cleaned:
+    cleaned = normalize_whitespace(raw_name) 
+    if not cleaned: 
         return "", ""
 
     for pattern, canonical_title in _TITLE_PATTERNS:
         match = pattern.match(cleaned)
-        if match:
-            remaining_name = cleaned[match.end():].lstrip(" ,.-")
-            return canonical_title, normalize_whitespace(remaining_name)
+        if match: #Eğer unvan bulunduysa
+            remaining_name = cleaned[match.end():].lstrip(" ,.-") #Unvandan sonraki ismi alır
+            return canonical_title, normalize_whitespace(remaining_name) # Unvan ve ismi döndürür
 
-    return "", cleaned
+    return "", cleaned #Eğer unvan bulunamazsa, ham ismi döndürür
 
 
 def fuzzy_find(query: str, candidates: list[str], limit: int = 5, cutoff: float = 0.6) -> list[str]:
     """`query`'ye en çok benzeyen adayları döndürür (difflib.get_close_matches).
-
+    
     "Bulunamadı, bunu mu demek istediniz?" önerileri için kullanılır.
     """
+
+    # Eğer query veya candidates boşsa veya limit <= 0 ise, boş liste döndürür
+    
     if not query or not candidates or limit <= 0:
         return []
 
@@ -115,21 +116,17 @@ def fuzzy_find(query: str, candidates: list[str], limit: int = 5, cutoff: float 
         if key:
             key_to_originals.setdefault(key, []).append(candidate)
 
-    matched_keys = difflib.get_close_matches(
-        query_key,
-        list(key_to_originals.keys()),
-        n=limit,
-        cutoff=cutoff,
-    )
+    # Anahtarları karşılaştırır.
+    matched_keys = difflib.get_close_matches(query_key, list(key_to_originals.keys()), n=limit, cutoff=cutoff)
 
-    results: list[str] = []
-    seen: set[str] = set()
+    results: list[str] = [] 
+    seen: set[str] = set() 
     for key in matched_keys:
-        for original in key_to_originals[key]:
-            if original not in seen:
+        for original in key_to_originals[key]: #Eşleşen anahtar için özgün adayları al
+            if original not in seen: #Eğer özgün aday zaten eklenmemişse
                 seen.add(original)
                 results.append(original)
-                if len(results) == limit:
+                if len(results) == limit: #Limit kadar eşleşme bulunduysa döndür
                     return results
 
     return results
